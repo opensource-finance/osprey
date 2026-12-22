@@ -1,108 +1,39 @@
 # AGENTS.md
 
-This file gives instructions to coding agents that work in this repository.
-Read it before you change code or docs.
-[CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) give more detail.
-
-## Project
-
 Osprey is a real-time transaction monitoring engine for anti-money laundering (AML).
-It is one Go binary with an HTTP API.
-Rules are CEL expressions. Typologies group the rules for compliance mode.
-
-| Path | Contents |
-|---|---|
-| `cmd/osprey` | The server entry point. `main.go` reads the `OSPREY_*` environment variables. |
-| `cmd/benchmark` | The benchmark tool |
-| `cmd/qualitybench` | Measures precision and recall of a rule set on the labelled PaySim dataset |
-| `internal/api` | The chi router, the handlers, and the middleware |
-| `internal/rules` | The CEL rule engine, the typology engine, and the CEL variable catalog |
-| `internal/tadp` | The decision processor (ALRT or NALT) |
-| `internal/velocity` | The velocity aggregates |
-| `internal/worker` | The async workers |
-| `internal/repository` | The SQLite and PostgreSQL storage, the schema, and the migrations |
-| `internal/cache`, `internal/bus` | The memory or Redis cache, and the channel or NATS bus |
-| `internal/domain` | The shared types and interfaces |
-| `configs/rules`, `configs/typologies` | The FATF and PaySim starter content in JSON |
-| `docs/api/openapi.yaml` | The API contract |
-| `tests/integration`, `scripts` | The integration suite and the shell gates |
-
-## Setup
-
-- Use Go 1.26 or later. The module targets `go 1.26`.
-- To install `golangci-lint` and `deadcode`, run `make tools`.
-- To activate the commit-msg hook, run `make hooks`.
-- To start the server, set `OSPREY_ADMIN_TOKEN`. Then run `make run`.
+It is one Go binary with an HTTP API. Rules are CEL expressions, and typologies group them.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the code.
 
 ## Checks
 
-GitHub does not run CI on pull requests. The only workflow is `release.yml`.
-You must run the gates on your computer.
+GitHub does not run CI on pull requests. Run the gates on your computer.
 
-| Command | When to run it |
-|---|---|
-| `make test` | After each change. It runs `go test -short ./...`. |
-| `make ci` | Before each commit. It runs the `go fix` drift check, vet, lint, race tests, build, and the `gofmt` check. |
-| `make lint-complexity` | It is part of `make lint`. A new or changed function must have a gocognit score of 30 or less. |
-| `make coverage-check` | If you remove tests or code. Coverage must stay within 0.5 points of `coverage-baseline.txt`. |
-| `make test-integration` | If you change the API, the worker, or the storage. It starts a server on port 18080. |
-| `make docs-lint` | If you change a Markdown file or `docs/api/openapi.yaml` |
-| `make check-vuln` | If you change `go.mod`. It needs network access. |
+- Run `make hooks` one time. This activates the commit-msg hook.
+- Run `make ci` before each commit.
+- Run `make test-integration` if you change the API, the worker, or the storage.
+- Run `make docs-lint` if you change a Markdown file or `docs/api/openapi.yaml`.
+- Run `make coverage-check` if you remove tests or code.
+- Run `make check-vuln` if you change `go.mod`.
 
-## Code rules
+## Rules
 
-- Write tests for new behavior. Put a regression test next to each bug fix.
-- If you change detection content, read [docs/RULE_TYPOLOGY_AUTHORING.md](docs/RULE_TYPOLOGY_AUTHORING.md).
-- Use `has()` guards for optional fields in CEL rules.
 - Keep the SQLite and PostgreSQL paths equal. Each schema change must work on the two drivers.
 - If the API changes, update `docs/api/openapi.yaml` in the same pull request.
 - If a change has an effect on users, update `CHANGELOG.md` under `## [Unreleased]`.
+- If the architecture changes, update the `<script id="ontology">` JSON block in [docs/ontology.html](docs/ontology.html) in the same pull request.
+  This includes packages, routes, topics, tables, `OSPREY_*` variables, CEL variables, starter rules, and gaps.
+  Then set `updated` and `source`, and add a `changelog` line.
+  Do not put secrets, tokens, or vulnerability details in the block. The repository is public.
+- Before you change detection content, read [docs/RULE_TYPOLOGY_AUTHORING.md](docs/RULE_TYPOLOGY_AUTHORING.md). Use `has()` guards for optional fields in CEL rules.
+- Put a regression test next to each bug fix.
 - Do not edit `scripts/lint-message.sh`. It is a copy from `josephgoksu/standards`.
+- Write all docs in ASD-STE100 Simplified Technical English. [docs/STYLE.md](docs/STYLE.md) gives the rules.
 
-## Architecture map
+## Pull requests
 
-[docs/ontology.html](docs/ontology.html) is the single source of truth for the architecture.
-Its `<script id="ontology">` JSON block holds the facts. All views of the page come from that block.
-Update the block in the same pull request as each change in this table.
-
-| If you change | Update in the JSON block |
-|---|---|
-| A package, a component, or a file path in `internal/` or `cmd/` | `nodes` (`file`, `props`) and their `edges` |
-| An HTTP route or a middleware | `nodes` for the route or the guard, and the `sync` or `author` flow |
-| A bus topic, a publisher, or a subscriber | `nodes` for the topic, its `edges`, and the `async` flow |
-| A table, a column, or a storage driver | `nodes` for the table or the repository, and `tier` |
-| An `OSPREY_*` variable or a startup step | the `env` node and the `startup` flow |
-| A CEL variable | the `catalog` node |
-| A starter rule or a typology | the `fatf-rules` or `fatf-typos` node |
-| A gap that you fix or find | `gaps`, and the `gap` field of the node |
-
-Then set `updated` and `source` to the date and the commit, and add a `changelog` line.
-Keep the block to architecture. Do not put secrets, tokens, or vulnerability details in it.
-
-## Docs rules
-
-All docs use ASD-STE100 Simplified Technical English.
-[docs/STYLE.md](docs/STYLE.md) gives the rules and the approved words.
-
-- Write 25 words or fewer in each sentence.
-- Do not use semicolons or em dashes.
-- Write instructions as commands.
-
-## Commits and pull requests
-
-`scripts/lint-message.sh` checks the commit messages and the pull request text.
-The rules are:
-
-- Do not add a `Co-Authored-By` trailer.
-- Do not name an AI tool or an assistant. Do not write "generated with" or "generated by".
-- Do not use em dashes.
-- Do not use the filler words that the script lists.
-- Write the pull request title as a conventional commit: `<type>(<scope>): <summary>`. Use 72 characters or fewer.
-
-Maintainers merge with squash only.
-GitHub makes the commit on `main` from the pull request title and body.
-Use the template in `.github/PULL_REQUEST_TEMPLATE.md` for each pull request.
-Keep each pull request on one topic.
+- Use the pull request template and a conventional commit title of 72 characters or fewer.
+- Maintainers squash, so the title and the body become the commit. No workflow checks them. Run `scripts/lint-message.sh` on that text.
+- Do not name an AI tool. Do not add a `Co-Authored-By` trailer. Do not use em dashes.
 
 ## Safety
 
